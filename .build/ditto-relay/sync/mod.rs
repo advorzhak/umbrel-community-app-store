@@ -813,10 +813,16 @@ mod tests {
 
     #[tokio::test]
     async fn imports_only_eligible_signed_notes() {
-        let (_dir, store) = crate::store::tests::open();
-        let mut config =
-            crate::config::Config::load(None, &crate::config::Environment::default()).unwrap();
-        config.search = false;
+        let (dir, store) = crate::store::tests::open();
+        let config_path = dir.path().join("test.toml");
+        std::fs::write(
+            &config_path,
+            "url = \"wss://local.example.com/\"\ndata_dir = \".\"\nsearch = false\n",
+        )
+        .unwrap();
+        let config =
+            crate::config::Config::load(Some(&config_path), &crate::config::Environment::default())
+                .unwrap();
         let identity = secp256k1::Keypair::from_secret_bytes([3; 32]).unwrap();
         let state = AppState::new(config, identity, Arc::new(store), None, None);
         let now = u64::from(event::now()) - 10;

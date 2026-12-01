@@ -16,6 +16,13 @@ env:
   IMAGE: ghcr.io/advorzhak/ditto-relay-umbrel
 
 jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify public sync and relay authentication
+        run: docker build --target test .build/ditto-relay
+
   build:
     strategy:
       fail-fast: false
@@ -61,7 +68,7 @@ jobs:
           docker push "$IMAGE:sha-$GITHUB_SHA-$ARCH"
 
   publish:
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-24.04
     steps:
       - name: Publish the amd64 and arm64 index
