@@ -6,7 +6,7 @@ services:
       PROXY_AUTH_ADD: "false"
 
   relay:
-    image: ghcr.io/advorzhak/ditto-relay-preview:sha-d5d833d1b73eb3878a85a71d41b7e63f06300b39@sha256:94aaafd9a88389cb63e9070514c161fde62e49f9cae5e961e52932ae31357e11
+    image: ghcr.io/advorzhak/ditto-relay-umbrel:2.5.2@sha256:94aaafd9a88389cb63e9070514c161fde62e49f9cae5e961e52932ae31357e11
     user: "1000:1000"
     restart: on-failure
     environment:
