@@ -12,3 +12,12 @@ This community store packages Ditto Relay, a self-hosted Nostr relay with full-t
 The community package uses port `13131`. If you already run a Ditto Relay package on that port, back up its app data before replacing it. umbrelOS tracks the community package separately under `advorzhak-ditto-relay`.
 
 [Umbrel's community store guide](https://umbrel.com/support/apps/how-to-add-a-community-app-store)
+
+## Test Ditto Relay Preview
+
+Install **Ditto Relay Preview** from the same community store. It runs Ditto Relay 2.5.2 with its own LMDB database and relay key. You can run it alongside the OpenSearch package.
+
+- `ws://umbrel.local:13132/` for a plain WebSocket connection.
+- `wss://umbrel.local:13132/` for a TLS connection through Umbrel. Configure your client to trust the certificate served by Umbrel. [Umbrel HTTPS guide](https://umbrel.com/support/basics/accessing-your-umbrel-over-https)
+
+Both addresses accept NIP-42 authentication. Use your configured Umbrel hostname in place of `umbrel.local`. The preview starts with an empty database and includes the upstream landing page. Existing events, sync settings, and the original relay key stay in the OpenSearch package.
