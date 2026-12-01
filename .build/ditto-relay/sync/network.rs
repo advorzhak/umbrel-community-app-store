@@ -194,6 +194,7 @@ async fn request_on(
                     "relay sent an oversized authentication challenge"
                 );
                 challenge = Some(token.to_owned());
+                waiting_for_auth |= signer.is_some();
             }
             (Some("EOSE"), Some(id)) if id == sub && !waiting_for_auth => {
                 let more_with_auth = payload
@@ -304,6 +305,7 @@ mod tests {
     #[tokio::test]
     async fn signs_a_challenge_and_retries_the_same_filter() {
         for require in [
+            json!(["EOSE", "sync"]),
             json!(["CLOSED", "sync", "auth-required: member key required"]),
             json!(["EOSE", "sync", ["auth"]]),
         ] {
