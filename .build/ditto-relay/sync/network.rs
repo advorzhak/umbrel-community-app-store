@@ -145,7 +145,13 @@ async fn request_on(
     let config = WebSocketConfig::default()
         .max_message_size(Some(MAX_FRAME))
         .max_frame_size(Some(MAX_FRAME));
-    let (mut socket, _) = client_async_with_config(url, io, Some(config)).await?;
+    use tokio_tungstenite::tungstenite::client::IntoClientRequest;
+    let mut request = url.into_client_request()?;
+    request.headers_mut().insert(
+        "User-Agent",
+        "Ditto-Relay/2.5.2 (Umbrel public event sync)".parse()?,
+    );
+    let (mut socket, _) = client_async_with_config(request, io, Some(config)).await?;
     socket
         .send(Message::Text(
             json!(["REQ", "sync", filter]).to_string().into(),
@@ -234,7 +240,7 @@ async fn request_on(
         }
         ensure!(
             !waiting_for_auth || signer.is_some(),
-            "relay requires NIP-42 authentication. Add its wss:// URL and key in Relay authentication."
+            "relay requires NIP-42 authentication. Save a member key under Relay authentication and use a wss:// source."
         );
         if let (true, None, Some(signer), Some(challenge)) =
             (waiting_for_auth, &auth_id, signer, challenge.as_ref())

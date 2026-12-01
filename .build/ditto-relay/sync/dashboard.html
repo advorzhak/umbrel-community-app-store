@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'sha256-FdmEQ8DFlAVIT5sOTJb7Yluo2hO/PzcgP2bOiUlTuQU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'sha256-/OGdaAjrsM6Cdvaf2TvWX/wCjhCqILFi5rsKJJccXSg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Sync public events · Ditto Relay</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#191129;color:#f4eefb}
@@ -50,9 +50,7 @@ li p{margin:.3rem 0}.error{color:#ffb8c5}[hidden]{display:none!important}
 <fieldset id="auth-fields">
 <label for="nsec">Nostr private key</label>
 <input id="nsec" type="password" placeholder="nsec1…" maxlength="63" autocomplete="new-password" autocapitalize="off" spellcheck="false">
-<label for="auth-relays">Allowed relay URLs</label>
-<textarea id="auth-relays" rows="3" placeholder="wss://relay.example.com" maxlength="2800" autocapitalize="off" spellcheck="false"></textarea>
-<p>Enter one wss:// URL per line. The key is used only on listed URLs that are also sync sources. Leave the key field blank to keep a saved key.</p>
+<p>Your saved key answers authentication requests from wss:// sources on the followed account’s signed relay list, including sources added later.</p>
 <button id="auth-save">Save relay authentication</button>
 <button id="auth-remove" type="button" class="secondary">Remove key</button>
 </fieldset>
@@ -75,7 +73,6 @@ function show(job, fill) {
   if (fill) {
     by('npub').value = settings?.npub || '';
     by('mentions').checked = Boolean(settings?.mentions);
-    by('auth-relays').value = job.auth_relays.join('\n');
   }
   by('start').textContent = active ? 'Save settings' : 'Start sync';
   by('stop').disabled = !active;
@@ -105,8 +102,7 @@ async function send(method, body, credential = false) {
   if (body) headers['Content-Type'] = 'application/json';
   const result = await fetch(credential ? '/umbrel-sync/api/credential' : '/umbrel-sync/api', {method, headers, body: body && JSON.stringify(body), cache: 'no-store'});
   if (result.status === 401) throw new Error('That app password was not accepted.');
-  if (result.status === 422) throw new Error(credential ? 'Enter a valid nsec, or leave it blank to keep a saved key.' : 'Enter a valid public npub.');
-  if (credential && result.status === 400) throw new Error('Enter up to 12 valid wss:// relay URLs, one per line.');
+  if (result.status === 422) throw new Error(credential ? 'Enter a valid nsec.' : 'Enter a valid public npub.');
   if (!result.ok) throw new Error('Sync is unavailable. Try again after checking the app settings.');
   return result.json();
 }
@@ -140,16 +136,11 @@ async function saveCredential(remove) {
   const input = by('nsec');
   const nsec = input.value.trim();
   input.value = '';
-  const relays = by('auth-relays').value.split(/\r?\n/).map(url => url.trim()).filter(Boolean);
-  if (!remove && !relays.length) {
-    say('Enter at least one wss:// relay URL.');
-    return;
-  }
+  if (!remove && !nsec) { say('Enter a Nostr private key to save.'); return; }
   say('');
   by('auth-fields').disabled = true;
   try {
-    const job = await send('PUT', remove ? {relays: []} : {relays, nsec: nsec || undefined}, true);
-    by('auth-relays').value = job.auth_relays.join('\n');
+    const job = await send('PUT', remove ? {remove: true} : {nsec}, true);
     show(job, false);
   } catch (error) { say(error.message); }
   finally { by('auth-fields').disabled = false; }

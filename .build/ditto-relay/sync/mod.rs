@@ -37,7 +37,6 @@ const PUBLIC_KINDS: &[u16] = &[
 ];
 const PAGE: usize = 128;
 const BOUNDARY_LIMIT: usize = 2048;
-const MAX_SOURCES_PER_LANE: usize = 6;
 const RECHECK: u64 = 120;
 
 #[derive(Clone, Debug, Deserialize, Serialize, Eq, PartialEq)]
@@ -64,14 +63,14 @@ struct Job {
 #[derive(Clone, Deserialize, Serialize)]
 struct Credential {
     key: SealedKey,
-    relays: BTreeSet<String>,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CredentialInput {
     nsec: Option<String>,
-    relays: Vec<String>,
+    #[serde(default)]
+    remove: bool,
 }
 
 #[derive(Serialize)]
@@ -81,7 +80,6 @@ struct Status {
     discovery: Option<String>,
     auth_available: bool,
     auth_saved: bool,
-    auth_relays: BTreeSet<String>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -216,57 +214,24 @@ impl Sync {
         let mut current = self.job.lock().expect("sync settings lock");
         let mut next = current.clone();
         let nsec = input.nsec.map(Zeroizing::new);
-        if nsec.is_none() && input.relays.is_empty() {
-            next.credential = None;
-        } else {
-            if input.relays.is_empty() || input.relays.len() > MAX_SOURCES_PER_LANE * 2 {
-                return Err(StatusCode::BAD_REQUEST);
+        next.credential = match (nsec, input.remove) {
+            (None, true) => None,
+            (Some(nsec), false) => {
+                let secret =
+                    decode_key("nsec", nsec.trim()).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
+                secp256k1::Keypair::from_secret_bytes(*secret)
+                    .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
+                let key = vault
+                    .seal(&secret)
+                    .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+                Some(Credential { key })
             }
-            let relays = input
-                .relays
-                .iter()
-                .map(|url| {
-                    network::relay_url(url.trim())
-                        .filter(|url| url.scheme() == "wss")
-                        .map(|url| url.to_string())
-                        .ok_or(StatusCode::BAD_REQUEST)
-                })
-                .collect::<Result<_, _>>()?;
-            let key = match nsec {
-                Some(nsec) => {
-                    let secret =
-                        decode_key("nsec", nsec.trim()).ok_or(StatusCode::UNPROCESSABLE_ENTITY)?;
-                    secp256k1::Keypair::from_secret_bytes(*secret)
-                        .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)?;
-                    vault.seal(&secret).map_err(|error| {
-                        tracing::warn!("could not save relay credential: {error}");
-                        StatusCode::INTERNAL_SERVER_ERROR
-                    })?
-                }
-                None => current
-                    .credential
-                    .as_ref()
-                    .ok_or(StatusCode::UNPROCESSABLE_ENTITY)?
-                    .key
-                    .clone(),
-            };
-            next.credential = Some(Credential { key, relays });
-        }
-        let affected: BTreeSet<&str> = current
-            .credential
-            .iter()
-            .chain(next.credential.iter())
-            .flat_map(|credential| credential.relays.iter().map(String::as_str))
-            .collect();
-        for (name, progress) in &mut next.sources {
-            if name
-                .split_once(' ')
-                .is_some_and(|(_, url)| affected.contains(url))
-            {
-                progress.since = 0;
-                progress.scan = None;
-                progress.error = None;
-            }
+            _ => return Err(StatusCode::BAD_REQUEST),
+        };
+        for progress in next.sources.values_mut() {
+            progress.since = 0;
+            progress.scan = None;
+            progress.error = None;
         }
         self.save(&mut current, next).map_err(|error| {
             tracing::warn!("could not save relay credential: {error}");
@@ -283,10 +248,6 @@ impl Sync {
             discovery: job.discovery,
             auth_available: self.vault.is_some(),
             auth_saved: job.credential.is_some(),
-            auth_relays: job
-                .credential
-                .map(|credential| credential.relays)
-                .unwrap_or_default(),
         }
     }
 
@@ -375,7 +336,7 @@ impl Sync {
                 job.sources.entry(name.clone()).or_default();
             }
         })?;
-        let kinds: Vec<_> = PUBLIC_KINDS
+        let public_kinds: Vec<_> = PUBLIC_KINDS
             .iter()
             .copied()
             .filter(|kind| !state.config.auth_kinds.contains(kind))
@@ -385,6 +346,14 @@ impl Sync {
             if self.snapshot().settings.as_ref() != Some(settings) {
                 return Ok(false);
             }
+            let kinds: Vec<_> = public_kinds
+                .iter()
+                .copied()
+                .filter(|kind| {
+                    url.host_str() != Some("relay.eu.whitenoise.chat")
+                        || [0, 3, 5, 10002, 30030].contains(kind)
+                })
+                .collect();
             let name = source_name(lane, &url);
             let mut progress = self
                 .snapshot()
@@ -394,7 +363,7 @@ impl Sync {
                 .unwrap_or_default();
             let signer = credential
                 .as_ref()
-                .filter(|item| item.relays.contains(url.as_str()))
+                .filter(|_| url.scheme() == "wss")
                 .map(|item| {
                     self.vault
                         .as_ref()
@@ -506,7 +475,6 @@ fn relay_list(events: impl Iterator<Item = Event>, key: &str, now: u64) -> Optio
 
 fn sources(list: Event, mentions: bool) -> BTreeSet<(Lane, Url)> {
     let mut found = BTreeSet::new();
-    let mut counts = [0; 2];
     for tag in list.tags {
         let [name, value, marker @ ..] = tag.as_slice() else {
             continue;
@@ -517,16 +485,12 @@ fn sources(list: Event, mentions: bool) -> BTreeSet<(Lane, Url)> {
         let Some(url) = network::relay_url(value) else {
             continue;
         };
-        for (index, lane, active, role) in [
-            (0, Lane::Authored, true, "write"),
-            (1, Lane::Mentions, mentions, "read"),
+        for (lane, active, role) in [
+            (Lane::Authored, true, "write"),
+            (Lane::Mentions, mentions, "read"),
         ] {
-            if active
-                && counts[index] < MAX_SOURCES_PER_LANE
-                && (marker.is_empty() || (marker.len() == 1 && marker[0] == role))
-                && found.insert((lane, url.clone()))
-            {
-                counts[index] += 1;
+            if active && (marker.is_empty() || (marker.len() == 1 && marker[0] == role)) {
+                found.insert((lane, url.clone()));
             }
         }
     }
@@ -727,12 +691,12 @@ mod tests {
         let result = sync
             .set_credential(CredentialInput {
                 nsec: Some(nsec.clone()),
-                relays: vec!["wss://relay.example.com".into()],
+                remove: false,
             })
             .unwrap();
         let public = serde_json::to_value(sync.status(result)).unwrap();
         assert_eq!(public["auth_saved"], true);
-        assert_eq!(public["auth_relays"], json!(["wss://relay.example.com/"]));
+        assert!(public.get("auth_relays").is_none());
         assert!(public.get("credential").is_none());
         let stored = std::fs::read_to_string(&path).unwrap();
         assert!(!stored.contains(&nsec));
@@ -758,7 +722,7 @@ mod tests {
         assert_eq!(
             sync.set_credential(CredentialInput {
                 nsec: None,
-                relays: vec!["ws://relay.example.com".into()],
+                remove: false,
             })
             .err(),
             Some(StatusCode::BAD_REQUEST)
@@ -766,7 +730,7 @@ mod tests {
         let removed = sync
             .set_credential(CredentialInput {
                 nsec: None,
-                relays: Vec::new(),
+                remove: true,
             })
             .unwrap();
         assert!(removed.credential.is_none());
