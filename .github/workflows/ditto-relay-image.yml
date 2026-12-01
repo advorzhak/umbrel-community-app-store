@@ -53,7 +53,7 @@ jobs:
             -H 'Accept: application/nostr+json' "http://$endpoint/" |
             jq -e '.version == "2.5.2"'
           curl --fail --silent --show-error "http://$endpoint/umbrel-sync" > "$RUNNER_TEMP/ditto-sync.html"
-          rg -F 'Relay authentication' "$RUNNER_TEMP/ditto-sync.html"
+          grep -Fq 'Relay authentication' "$RUNNER_TEMP/ditto-sync.html"
           test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
             "http://$endpoint/umbrel-sync/api")" = "401"
           curl --fail --silent --show-error -H 'Authorization: Bearer ci-sync-password' \
