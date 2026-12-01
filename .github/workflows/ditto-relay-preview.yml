@@ -1,0 +1,66 @@
+name: Build Ditto Relay preview
+
+on:
+  push:
+    branches: [ditto-relay-preview]
+    paths:
+      - '.build/ditto-relay-preview/**'
+      - '.github/workflows/ditto-relay-preview.yml'
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE: ghcr.io/advorzhak/ditto-relay-preview
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    env:
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and check the relay
+        run: |
+          set -euo pipefail
+          ref="$IMAGE:sha-$GITHUB_SHA-$ARCH"
+          docker build --platform "linux/$ARCH" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            -t "$ref" .build/ditto-relay-preview
+          test "$(docker run --rm "$ref" --version)" = "ditto-relay 2.5.2"
+          container=$(docker run --rm --detach --publish 127.0.0.1::13131 "$ref")
+          trap 'docker stop "$container" >/dev/null' EXIT
+          endpoint=$(docker port "$container" 13131/tcp)
+          curl --fail --silent --show-error --retry 12 --retry-connrefused \
+            -H 'Accept: application/nostr+json' "http://$endpoint/" |
+            jq -e '.version == "2.5.2"'
+      - name: Push architecture image
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE:sha-$GITHUB_SHA-$ARCH"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Publish the amd64 and arm64 index
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          ref="$IMAGE:sha-$GITHUB_SHA"
+          docker buildx imagetools create --tag "$ref" "$ref-amd64" "$ref-arm64"
+          docker buildx imagetools inspect "$ref"
