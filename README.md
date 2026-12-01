@@ -14,7 +14,3 @@ Use `wss://umbrel.local:13131/` or `ws://umbrel.local:13131/`. Both support NIP-
 ## Upgrade from the OpenSearch release
 
 The 2.5.2 upgrade starts with a fresh LMDB database and relay key. Back up your existing app data before upgrading if you want to keep your events or relay identity. Moving OpenSearch events requires a separate export and import. The Rust package uses the upstream landing page. The old dashboard and public-relay sync worker belonged to the OpenSearch release.
-
-## Test Ditto Relay Preview
-
-Install **Ditto Relay Preview** from the same store to test on port `13132` with separate storage and a separate relay key. Both WebSocket schemes are available on that port.
