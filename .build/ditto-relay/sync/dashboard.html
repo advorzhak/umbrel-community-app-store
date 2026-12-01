@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'sha256-FdmEQ8DFlAVIT5sOTJb7Yluo2hO/PzcgP2bOiUlTuQU='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Sync public events · Ditto Relay</title>
+<style>
+:root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#191129;color:#f4eefb}
+body{margin:0}main{max-width:46rem;margin:auto;padding:2rem clamp(1rem,6vw,3rem)}
+a{color:#d9b8ff}h1{font-size:clamp(1.8rem,5vw,2.6rem);margin:.8rem 0 .2rem}
+h2{font-size:1.2rem;margin:0 0 .65rem}p{margin:.55rem 0;color:#d9cce8}
+section,form{background:#251936;border:1px solid #503762;border-radius:14px;margin:1.2rem 0;padding:1rem 1.2rem}
+label{display:block;margin:.7rem 0 .35rem;font-weight:600}
+input:not([type=checkbox]),textarea{display:block;width:100%;box-sizing:border-box;background:#130d20;color:#fff;border:1px solid #6d5482;border-radius:8px;padding:.65rem;font:inherit}
+fieldset{padding:0;border:0;margin:0;min-width:0}
+input[type=checkbox]{margin-right:.4rem}
+button{font:600 1rem system-ui;color:#20142e;background:#e3c8ff;border:0;border-radius:8px;padding:.66rem .9rem;margin:.85rem .5rem 0 0;cursor:pointer}
+button.secondary{background:transparent;color:#f1dfff;border:1px solid #785d90}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:2px solid #eedbff;outline-offset:3px}
+ul{list-style:none;padding:0;margin:0}li{border-top:1px solid #503762;padding:.7rem 0;overflow-wrap:anywhere}
+li p{margin:.3rem 0}.error{color:#ffb8c5}[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<a href="/">← Ditto Relay</a>
+<h1>Sync public events</h1>
+<p>Back up an account’s public posts from its Nostr relay list. Enter a public npub to get started.</p>
+<p id="secure" hidden><a id="secure-link">Open over HTTPS</a> to enter your app password.</p>
+<form id="unlock" hidden>
+<label for="password">Umbrel app password</label>
+<input id="password" type="password" autocomplete="current-password" required>
+<p>Find it under Ditto Relay → Settings → Default credentials.</p>
+<button>Unlock</button>
+</form>
+<form id="settings" hidden>
+<label for="npub">Public npub</label>
+<input id="npub" name="npub" placeholder="npub1…" maxlength="63" autocomplete="off" spellcheck="false" required>
+<label><input id="mentions" type="checkbox">Include events that directly tag this account</label>
+<p>Sync starts with the history each source relay still serves, then checks for new events automatically.</p>
+<button id="start">Start sync</button><button type="button" class="secondary" id="stop">Pause sync</button>
+</form>
+<form id="credential" hidden autocomplete="off">
+<h2>Relay authentication</h2>
+<p>Use a Nostr key that already has access to the paid or restricted source relays. The relay can see your public key when it requires authentication.</p>
+<p id="auth-status" role="status"></p>
+<fieldset id="auth-fields">
+<label for="nsec">Nostr private key</label>
+<input id="nsec" type="password" placeholder="nsec1…" maxlength="63" autocomplete="new-password" autocapitalize="off" spellcheck="false">
+<label for="auth-relays">Allowed relay URLs</label>
+<textarea id="auth-relays" rows="3" placeholder="wss://relay.example.com" maxlength="2800" autocapitalize="off" spellcheck="false"></textarea>
+<p>Enter one wss:// URL per line. The key is used only on listed URLs that are also sync sources. Leave the key field blank to keep a saved key.</p>
+<button id="auth-save">Save relay authentication</button>
+<button id="auth-remove" type="button" class="secondary">Remove key</button>
+</fieldset>
+</form>
+<p id="notice" class="error" role="status"></p>
+<section id="sources" hidden aria-labelledby="sources-title">
+<h2 id="sources-title">Source relays</h2>
+<p id="state" role="status"></p>
+<ul id="relays"></ul>
+</section>
+</main>
+<script>
+'use strict';
+const by = id => document.getElementById(id);
+let password = '', timer, active = false;
+function say(message) { by('notice').textContent = message; }
+function show(job, fill) {
+  const settings = job.settings;
+  active = Boolean(settings?.enabled);
+  if (fill) {
+    by('npub').value = settings?.npub || '';
+    by('mentions').checked = Boolean(settings?.mentions);
+    by('auth-relays').value = job.auth_relays.join('\n');
+  }
+  by('start').textContent = active ? 'Save settings' : 'Start sync';
+  by('stop').disabled = !active;
+  by('settings').hidden = false;
+  by('sources').hidden = false;
+  by('credential').hidden = false;
+  by('auth-fields').disabled = !job.auth_available;
+  by('auth-remove').hidden = !job.auth_saved;
+  by('auth-status').textContent = !job.auth_available ? 'Umbrel encryption is unavailable.'
+    : job.auth_saved ? 'A key is saved on this Umbrel.' : 'No key is saved.';
+  by('state').textContent = job.discovery || (active ? 'Sync is on. New events are checked automatically.' : 'Sync is paused.');
+  by('relays').replaceChildren(...Object.entries(job.sources).map(([name, status]) => {
+    const line = document.createElement('li');
+    const title = document.createElement('strong');
+    title.textContent = name;
+    const detail = document.createElement('p');
+    const scan = status.scan;
+    const pending = scan ? 'Backfilling through ' + new Date(scan.until * 1000).toLocaleString() : 'Waiting for new events';
+    detail.textContent = (status.error || pending) + ' · ' + status.stored.toLocaleString() + ' imported';
+    if (status.error) detail.className = 'error';
+    line.append(title, detail);
+    return line;
+  }));
+}
+async function send(method, body, credential = false) {
+  const headers = {Authorization: 'Bearer ' + password};
+  if (body) headers['Content-Type'] = 'application/json';
+  const result = await fetch(credential ? '/umbrel-sync/api/credential' : '/umbrel-sync/api', {method, headers, body: body && JSON.stringify(body), cache: 'no-store'});
+  if (result.status === 401) throw new Error('That app password was not accepted.');
+  if (result.status === 422) throw new Error(credential ? 'Enter a valid nsec, or leave it blank to keep a saved key.' : 'Enter a valid public npub.');
+  if (credential && result.status === 400) throw new Error('Enter up to 12 valid wss:// relay URLs, one per line.');
+  if (!result.ok) throw new Error('Sync is unavailable. Try again after checking the app settings.');
+  return result.json();
+}
+by('unlock').addEventListener('submit', async event => {
+  event.preventDefault();
+  password = by('password').value;
+  by('password').value = '';
+  say('');
+  try {
+    show(await send('GET'), true);
+    by('unlock').hidden = true;
+    clearInterval(timer);
+    timer = setInterval(async () => {
+      try { show(await send('GET'), false); }
+      catch (error) { say(error.message); }
+    }, 5000);
+  } catch (error) {
+    password = '';
+    say(error.message);
+  }
+});
+async function save(enabled) {
+  say('');
+  try {
+    show(await send('PUT', {npub: by('npub').value, mentions: by('mentions').checked, enabled}), false);
+  } catch (error) { say(error.message); }
+}
+by('settings').addEventListener('submit', event => { event.preventDefault(); save(true); });
+by('stop').addEventListener('click', () => save(false));
+async function saveCredential(remove) {
+  const input = by('nsec');
+  const nsec = input.value.trim();
+  input.value = '';
+  const relays = by('auth-relays').value.split(/\r?\n/).map(url => url.trim()).filter(Boolean);
+  if (!remove && !relays.length) {
+    say('Enter at least one wss:// relay URL.');
+    return;
+  }
+  say('');
+  by('auth-fields').disabled = true;
+  try {
+    const job = await send('PUT', remove ? {relays: []} : {relays, nsec: nsec || undefined}, true);
+    by('auth-relays').value = job.auth_relays.join('\n');
+    show(job, false);
+  } catch (error) { say(error.message); }
+  finally { by('auth-fields').disabled = false; }
+}
+by('credential').addEventListener('submit', event => { event.preventDefault(); saveCredential(false); });
+by('auth-remove').addEventListener('click', () => saveCredential(true));
+if (location.protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
+  by('unlock').hidden = false;
+} else {
+  const secure = new URL(location.href);
+  secure.protocol = 'https:';
+  by('secure-link').href = secure.href;
+  by('secure').hidden = false;
+}
+</script>
+</body>
+</html>

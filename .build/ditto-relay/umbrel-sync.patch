@@ -1,0 +1,113 @@
+diff --git a/Cargo.lock b/Cargo.lock
+index 0625c6a..500140a 100644
+--- a/Cargo.lock
++++ b/Cargo.lock
+@@ -1316,4 +1316,5 @@ dependencies = [
+  "roaring",
+  "rustls",
++ "rustls-native-certs",
+  "safelog",
+  "secp256k1",
+@@ -1346,4 +1347,5 @@ dependencies = [
+  "vader-parity",
+  "whatlang",
++ "zeroize",
+  "x509-parser",
+ ]
+diff --git a/Cargo.toml b/Cargo.toml
+index 2608e53..05eed58 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -45,4 +45,5 @@ ring = "0.17.14"
+ # relays with, which leaves choosing its cryptography to the application.
+ rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
++rustls-native-certs = "0.8"
+ safelog = "0.10"
+ secp256k1 = { version = "0.33.1", features = ["global-context"] }
+@@ -57,4 +58,5 @@ tantivy = "0.26"
+ tokio = { version = "1.53.1", features = ["rt-multi-thread", "macros", "net", "sync", "signal", "process", "io-util", "io-std", "fs", "time"] }
+ tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "logging", "tls12"] }
++tokio-tungstenite = "0.29.0"
+ tokio-util = { version = "0.7", features = ["rt"] }
+ toml = "1"
+@@ -71,4 +73,5 @@ tracing = "0.1.44"
+ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+ url = "2"
++zeroize = "1"
+ vader-parity = "0.1.0"
+ whatlang = "0.18.0"
+@@ -152,5 +155,4 @@ time = "0.3"
+ # Paused time, for what waits a while.
+ tokio = { version = "1.53.1", features = ["test-util"] }
+-tokio-tungstenite = "0.29.0"
+
+ # A smaller, faster binary, from a build that takes several minutes every time.
+diff --git a/src/landing.rs b/src/landing.rs
+index 1bbc693..c51d475 100644
+--- a/src/landing.rs
++++ b/src/landing.rs
+@@ -85,5 +85,5 @@ pub const THEME_COLOR: &str = "#3f1a6a";
+
+ /// A 32-byte key in hex as NIP-19 has it shown, with `hrp` (`npub`).
+-fn bech32(hrp: &str, hex_key: &str) -> Option<String> {
++pub(crate) fn bech32(hrp: &str, hex_key: &str) -> Option<String> {
+     const CHARSET: &[u8] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+     let data = hex::decode(hex_key).ok().filter(|d| d.len() == 32)?;
+@@ -240,4 +240,5 @@ pub fn render(info: &Value, relay_url: &str, og_image: Option<&str>) -> String {
+     </section>
+     {operator}
++    <p><a href="/umbrel-sync">Sync public events</a></p>
+   </main>
+   <footer><a href="{REPOSITORY}" target="_blank" rel="noopener">Ditto Relay</a>{version}{contact}</footer>
+diff --git a/src/lib.rs b/src/lib.rs
+index 6c9c963..5df0ab4 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -42,3 +42,4 @@ pub mod tls;
+ pub mod tor;
+ pub mod trends;
++pub mod umbrel_sync;
+ pub mod wot;
+diff --git a/src/main.rs b/src/main.rs
+index f65fc08..ade3a10 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -768,5 +768,15 @@ async fn serve(config: Config, store: Arc<Store>) -> anyhow::Result<()> {
+         .as_ref()
+         .map(|(tor_config, key)| tor::url(&key.address, tor_config.port));
+-    let state = AppState::new(config, keypair, store, search, onion_url);
++    let mut state = AppState::new(config, keypair, store, search, onion_url);
++    if let Ok(password) = std::env::var("APP_PASSWORD")
++        && !password.is_empty()
++    {
++        let path = state.config.db_path.with_file_name("umbrel-sync.json");
++        let seed = std::env::var("APP_SEED").ok();
++        let sync = ditto_relay::umbrel_sync::Sync::open(path, &password, seed.as_deref());
++        state.sync = Some(sync.clone());
++        let relay = state.clone();
++        tokio::spawn(sync.run(relay));
++    }
+     let socket = control::socket_path(&state.config.db_path);
+     let control = control::serve(
+diff --git a/src/relay/mod.rs b/src/relay/mod.rs
+index 4099519..37222b8 100644
+--- a/src/relay/mod.rs
++++ b/src/relay/mod.rs
+@@ -55,4 +55,5 @@ pub struct AppState {
+     pub store: Arc<Store>,
+     pub writer: Writer,
++    pub sync: Option<Arc<crate::umbrel_sync::Sync>>,
+     /// For NIP-50 search, if it's on.
+     pub search: Option<Arc<SearchIndex>>,
+@@ -169,4 +170,5 @@ impl AppState {
+             keypair,
+             writer,
++            sync: None,
+             preparers: Arc::new(Preparers::new(cores())),
+             store,
+@@ -226,4 +228,5 @@ pub fn router(state: AppState) -> Router {
+         .route("/banner.jpg", asset("image/jpeg", landing::BANNER))
+         .route("/og.jpg", asset("image/jpeg", landing::OG_IMAGE))
++        .merge(crate::umbrel_sync::routes())
+         .with_state(Arc::new(state))
+ }

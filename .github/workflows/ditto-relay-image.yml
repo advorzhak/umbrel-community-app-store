@@ -38,12 +38,20 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$ref" .build/ditto-relay
           test "$(docker run --rm "$ref" --version)" = "ditto-relay 2.5.2"
-          container=$(docker run --rm --detach --publish 127.0.0.1::13131 "$ref")
+          container=$(docker run --rm --detach --publish 127.0.0.1::13131 \
+            -e APP_PASSWORD=ci-sync-password -e APP_SEED=ci-app-seed "$ref")
           trap 'docker stop "$container" >/dev/null' EXIT
           endpoint=$(docker port "$container" 13131/tcp)
           curl --fail --silent --show-error --retry 12 --retry-connrefused \
             -H 'Accept: application/nostr+json' "http://$endpoint/" |
             jq -e '.version == "2.5.2"'
+          curl --fail --silent --show-error "http://$endpoint/umbrel-sync" > "$RUNNER_TEMP/ditto-sync.html"
+          rg -F 'Relay authentication' "$RUNNER_TEMP/ditto-sync.html"
+          test "$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            "http://$endpoint/umbrel-sync/api")" = "401"
+          curl --fail --silent --show-error -H 'Authorization: Bearer ci-sync-password' \
+            "http://$endpoint/umbrel-sync/api" |
+            jq -e '.auth_available and (.auth_saved | not) and (.settings == null)'
       - name: Push architecture image
         env:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
