@@ -17,7 +17,7 @@ Use `wss://umbrel.local:13131/` or `ws://umbrel.local:13131/`. Both support NIP-
 2. Unlock the dashboard with the app password shown under **Ditto Relay → Settings → Default credentials**.
 3. Enter the public `npub` to follow and select **Start sync**. Ditto Relay backfills public posts from the account's NIP-65 write relays, then checks for new events. Enable direct mentions to also follow events that tag the account on its read relays.
 
-For a paid or restricted source relay, use **Relay authentication** to enter the `nsec` for a key that already has access and add the relay's exact `wss://` URL. Ditto Relay signs NIP-42 challenges only for approved URLs on the sync source list. The local relay serves imported public events to its readers.
+For paid or restricted sources, save a member key (`nsec`) under **Relay authentication**. Ditto Relay automatically answers NIP-42 authentication requests from secure (`wss://`) sources on the followed account’s signed relay list, including future additions. The local relay serves imported public events to its readers.
 
 The app encrypts the saved key using Umbrel's per-app seed. In-place updates keep that seed and the sync settings. If you restore the data onto an Umbrel with a different seed, enter the key again.
 
