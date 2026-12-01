@@ -11,6 +11,16 @@ This community store packages Ditto Relay, a self-hosted Nostr relay with full-t
 
 Use `wss://umbrel.local:13131/` or `ws://umbrel.local:13131/`. Both support NIP-42 authentication. Replace `umbrel.local` with your Umbrel hostname. For `wss://`, configure your client to trust the certificate served by Umbrel. [Umbrel HTTPS guide](https://umbrel.com/support/basics/accessing-your-umbrel-over-https)
 
+## Sync public events
+
+1. Open [Sync public events](https://umbrel.local:13131/umbrel-sync) over HTTPS. Replace `umbrel.local` with your Umbrel hostname.
+2. Unlock the dashboard with the app password shown under **Ditto Relay → Settings → Default credentials**.
+3. Enter the public `npub` to follow and select **Start sync**. Ditto Relay backfills public posts from the account's NIP-65 write relays, then checks for new events. Enable direct mentions to also follow events that tag the account on its read relays.
+
+For a paid or restricted source relay, use **Relay authentication** to enter the `nsec` for a key that already has access and add the relay's exact `wss://` URL. Ditto Relay signs NIP-42 challenges only for approved URLs on the sync source list. The local relay serves imported public events to its readers.
+
+The app encrypts the saved key using Umbrel's per-app seed. In-place updates keep that seed and the sync settings. If you restore the data onto an Umbrel with a different seed, enter the key again.
+
 ## Upgrade from the OpenSearch release
 
-The 2.5.2 upgrade starts with a fresh LMDB database and relay key. Back up your existing app data before upgrading if you want to keep your events or relay identity. Moving OpenSearch events requires a separate export and import. The Rust package uses the upstream landing page. The old dashboard and public-relay sync worker belonged to the OpenSearch release.
+The 2.5.2 upgrade starts with a fresh LMDB database and relay key. Back up your existing app data before upgrading if you want to keep your events or relay identity. Moving OpenSearch events requires a separate export and import. Later 2.5.2 packaging updates preserve the LMDB database and relay identity.

@@ -2,7 +2,7 @@ manifestVersion: 1
 id: advorzhak-ditto-relay
 category: social
 name: Ditto Relay
-version: "2.5.2-umbrel.1"
+version: "2.5.2-umbrel.2"
 tagline: Self-hosted Nostr relay with full-text search
 icon: https://gitlab.com/soapbox-pub/ditto-relay/-/raw/e8974053dcf99ac952d1951deaffec105aeb08f1/public/icon.png
 description: >-
@@ -13,12 +13,10 @@ description: >-
   client must trust the certificate served by Umbrel. Both URLs support
   NIP-42 authentication.
 releaseNotes: >-
-  This packaging update uses the production container registry package.
-
-  Ditto Relay 2.5.2 switches from OpenSearch to LMDB with a fresh database
-  and relay key. Existing OpenSearch events require a separate export
-  and import. This release provides the upstream landing page and uses
-  upstream relay settings in place of the legacy dashboard and sync worker.
+  The Sync public events dashboard follows an npub's NIP-65 relay list.
+  It imports public posts and can include events that directly tag the npub.
+  An optional encrypted Nostr private key enables NIP-42 authentication for
+  approved wss:// sources. This update keeps the existing LMDB data and relay key.
 developer: Ditto
 website: https://ditto.pub
 repo: https://gitworkshop.dev/soapbox.pub/ditto-relay
@@ -29,6 +27,6 @@ storage:
   dataRoot: data
 gallery: []
 path: ""
-defaultUsername: ""
-defaultPassword: ""
+defaultUsername: "admin"
+deterministicPassword: true
 submitter: advorzhak

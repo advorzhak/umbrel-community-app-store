@@ -6,10 +6,12 @@ services:
       PROXY_AUTH_ADD: "false"
 
   relay:
-    image: ghcr.io/advorzhak/ditto-relay-umbrel:2.5.2@sha256:94aaafd9a88389cb63e9070514c161fde62e49f9cae5e961e52932ae31357e11
+    image: ghcr.io/advorzhak/ditto-relay-umbrel:sha-39737258f2c479e3bf82939f40b45046a1bf4648@sha256:c71858b3eb8e8fd07b7c21e336e8055eef285520436ccca6cd29cc3266c6089f
     user: "1000:1000"
     restart: on-failure
     environment:
+      APP_PASSWORD: "${APP_PASSWORD}"
+      APP_SEED: "${APP_SEED}"
       DEVICE_DOMAIN_NAME: "${DEVICE_DOMAIN_NAME:-umbrel.local}"
       APP_PROXY_PORT: "${APP_PROXY_PORT:-13131}"
     volumes:
