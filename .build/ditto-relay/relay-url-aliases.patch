@@ -1,5 +1,5 @@
 diff --git a/ditto-relay.example.toml b/ditto-relay.example.toml
-index f782d71..63c1475 100644
+index f35b6f5..038d7c3 100644
 --- a/ditto-relay.example.toml
 +++ b/ditto-relay.example.toml
 @@ -14,6 +14,8 @@
@@ -8,14 +8,14 @@ index f782d71..63c1475 100644
  url = "wss://relay.example.com/"
 +# Other URLs for this same relay, also accepted by NIP-42 and NIP-62.
 +#url_aliases = ["ws://relay.example.com/"]
-
+ 
  # Where the relay is reached over HTTP(S), which its icon and banner are linked
  # from. Defaults to url with ws:// made http:// and wss:// made https://.
 diff --git a/src/config.rs b/src/config.rs
-index 4e25829..0c3439d 100644
+index 8dee1e7..cdf3b29 100644
 --- a/src/config.rs
 +++ b/src/config.rs
-@@ -37,6 +37,8 @@ pub struct Config {
+@@ -38,6 +38,8 @@ pub struct Config {
      /// The relay's own URL, which NIP-42 authentication and NIP-62 requests
      /// to vanish name it by.
      pub url: String,
@@ -24,7 +24,7 @@ index 4e25829..0c3439d 100644
      /// Where the relay is reached over HTTP(S), which its icon and banner
      /// are linked from.
      pub public_url: String,
-@@ -211,6 +213,7 @@ struct File {
+@@ -298,6 +300,7 @@ struct File {
      #[serde(rename = "lmdb_sync")]
      _lmdb_sync: Option<serde::de::IgnoredAny>,
      url: Option<String>,
@@ -32,7 +32,7 @@ index 4e25829..0c3439d 100644
      public_url: Option<String>,
      name: Option<String>,
      description: Option<String>,
-@@ -390,6 +393,19 @@ impl Config {
+@@ -481,6 +484,19 @@ impl Config {
          let url = file
              .url
              .context("url must be set, eg url = \"wss://relay.example.com/\"")?;
@@ -52,7 +52,7 @@ index 4e25829..0c3439d 100644
          // ws://host is served at http://host, and wss://host at https://host.
          let public_url = http_url(
              file.public_url.unwrap_or_else(|| {
-@@ -491,6 +507,7 @@ impl Config {
+@@ -582,6 +598,7 @@ impl Config {
              db_path: data_dir.join("db"),
              map_size: file.map_size.unwrap_or(1 << 40),
              url,
@@ -61,10 +61,10 @@ index 4e25829..0c3439d 100644
              name: file.name.unwrap_or_else(|| "Ditto Relay".into()),
              description: file.description.unwrap_or_default(),
 diff --git a/src/relay/e2e.rs b/src/relay/e2e.rs
-index 45534f1..e03e383 100644
+index 9548724..8d7feb9 100644
 --- a/src/relay/e2e.rs
 +++ b/src/relay/e2e.rs
-@@ -30,6 +30,7 @@ fn config() -> Config {
+@@ -30,6 +30,7 @@ pub(super) fn config() -> Config {
          db_path: PathBuf::new(),
          map_size: 1 << 26,
          url: "ws://relay.test".into(),
@@ -73,10 +73,10 @@ index 45534f1..e03e383 100644
          name: "test".into(),
          description: String::new(),
 diff --git a/src/relay/mod.rs b/src/relay/mod.rs
-index 7313168..4099519 100644
+index e41138e..02f2c93 100644
 --- a/src/relay/mod.rs
 +++ b/src/relay/mod.rs
-@@ -139,7 +139,10 @@ impl AppState {
+@@ -143,7 +143,10 @@ impl AppState {
          let onion_location = onion_http
              .filter(|_| advertise)
              .and_then(|url| HeaderValue::from_str(&url).ok());

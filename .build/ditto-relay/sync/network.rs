@@ -102,7 +102,7 @@ async fn connect(url: &Url) -> Result<Box<dyn Io>> {
         roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
         Arc::new(
             rustls::ClientConfig::builder_with_provider(Arc::new(
-                rustls::crypto::ring::default_provider(),
+                rustls::crypto::aws_lc_rs::default_provider(),
             ))
             .with_safe_default_protocol_versions()
             .expect("supported TLS versions")
@@ -149,7 +149,7 @@ async fn request_on(
     let mut request = url.into_client_request()?;
     request.headers_mut().insert(
         "User-Agent",
-        "Ditto-Relay/2.5.2 (Umbrel public event sync)".parse()?,
+        "Ditto-Relay/2.5.3 (Umbrel public event sync)".parse()?,
     );
     let (mut socket, _) = client_async_with_config(request, io, Some(config)).await?;
     socket
