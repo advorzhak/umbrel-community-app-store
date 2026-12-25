@@ -25,5 +25,6 @@ COPY --from=build /src/LICENSE /usr/share/doc/ditto-relay/LICENSE
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 USER 1000:1000
 EXPOSE 13131
+HEALTHCHECK NONE
 VOLUME ["/data"]
 ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]

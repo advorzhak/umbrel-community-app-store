@@ -1,0 +1,6 @@
+# Following source doesn't work in most setups
+ignored:
+  # The build image is digest-pinned; apt versions move on security updates.
+  - DL3008
+  - SC1090
+  - SC1091

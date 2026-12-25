@@ -26,3 +26,13 @@ The app encrypts the saved key using Umbrel's per-app seed. In-place updates kee
 The 2.5.2 upgrade starts with a fresh LMDB database and relay key. Back up your existing app data before upgrading if you want to keep your events or relay identity. Moving OpenSearch events requires a separate export and import. Later 2.5.2 packaging updates preserve the LMDB database and relay identity.
 
 The 2.5.3 update is in place and also preserves the LMDB database and relay identity.
+
+## Development checks
+
+This repository uses [Trunk](https://trunk.io) for linting, formatting, and git hooks. After cloning, install the hooks once:
+
+```sh
+trunk git-hooks sync
+```
+
+Run `trunk check --all` and `trunk fmt --all` before pushing. The pre-commit hook formats files, and the pre-push hook runs Trunk checks.
