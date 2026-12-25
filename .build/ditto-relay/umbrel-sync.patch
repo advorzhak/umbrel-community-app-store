@@ -151,7 +151,7 @@ index e41138e..f05ad37 100644
  }
 
 diff --git a/src/tor.rs b/src/tor.rs
-index d8ea126..805e2d9 100644
+index d8ea126..be09fd7 100644
 --- a/src/tor.rs
 +++ b/src/tor.rs
 @@ -17,7 +17,7 @@ use std::io::Write;
@@ -163,14 +163,23 @@ index d8ea126..805e2d9 100644
  use std::time::Duration;
 
  use anyhow::{Context, bail, ensure};
-@@ -45,6 +45,20 @@ use crate::config;
+@@ -45,6 +45,29 @@ use crate::config;
 
  type Client = TorClient<tor_rtcompat::PreferredRuntime>;
 
 +static CLIENT: OnceLock<Arc<Client>> = OnceLock::new();
 +
 +pub async fn connect(host: &str, port: u16) -> anyhow::Result<DataStream> {
-+    let client = CLIENT.get().context("Tor is off")?;
++    let deadline = tokio::time::Instant::now() + Duration::from_secs(10);
++    let client = loop {
++        if let Some(client) = CLIENT.get() {
++            break client;
++        }
++        if tokio::time::Instant::now() >= deadline {
++            bail!("Tor is off");
++        }
++        tokio::time::sleep(tokio::time::Duration::from_millis(50)).await;
++    };
 +    client
 +        .bootstrap()
 +        .await
@@ -184,7 +193,7 @@ index d8ea126..805e2d9 100644
  /// What Arti knows the service by: where its state is kept, and how its key
  /// is found in the keystore.
  const NICKNAME: &str = "ditto-relay";
-@@ -264,6 +278,7 @@ impl Tor {
+@@ -264,6 +287,7 @@ impl Tor {
          if launched.as_deref() != Some(key.address.as_str()) {
              bail!("Tor launched {} as {launched:?}", key.address);
          }
