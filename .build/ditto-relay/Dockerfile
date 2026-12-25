@@ -5,10 +5,10 @@ RUN apt-get update \
     && rm -rf /var/lib/apt/lists/*
 RUN git clone --branch v2.5.3 --depth 1 https://git.shakespeare.diy/npub1scvyzz02ayma34hesz62pdrd5nhsmxp74hjq8msmfs9khh3r3drsnw68d8/ditto-relay.git . \
     && test "$(git rev-parse HEAD)" = 7ec9216394841e9239831d5f17a21dee247c4304
-COPY relay-url-aliases.patch umbrel-sync.patch /tmp/
+COPY relay-url-aliases.patch umbrel-sync.patch landing-tor-tabs.patch /tmp/
 COPY sync/ /src/src/umbrel_sync/
 ENV CARGO_NET_GIT_FETCH_WITH_CLI=true
-RUN git apply /tmp/relay-url-aliases.patch /tmp/umbrel-sync.patch
+RUN git apply /tmp/relay-url-aliases.patch /tmp/umbrel-sync.patch /tmp/landing-tor-tabs.patch
 
 FROM source AS test
 RUN cargo +1.99.0 test --locked --lib umbrel_sync::

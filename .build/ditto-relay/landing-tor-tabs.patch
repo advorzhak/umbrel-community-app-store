@@ -1,0 +1,148 @@
+diff --git a/src/landing.rs b/src/landing.rs
+index 3cdc211..9e375c8 100644
+--- a/src/landing.rs
++++ b/src/landing.rs
+@@ -180,6 +180,16 @@ fn operator_html(info: &Value, relay_url: &str) -> String {
+ /// The landing page for the relay at `relay_url`, described by `info`, its
+ /// links previewed with `og_image`, else its banner, else its icon.
+ pub fn render(info: &Value, relay_url: &str, og_image: Option<&str>) -> String {
++    render_with_tor(info, relay_url, og_image, None)
++}
++
++/// Like [`render`], also showing `tor_url` as a Tor address option.
++pub fn render_with_tor(
++    info: &Value,
++    relay_url: &str,
++    og_image: Option<&str>,
++    tor_url: Option<&str>,
++) -> String {
+     let field = |key: &str| info[key].as_str().filter(|v| !v.is_empty());
+     let name = esc(field("name").unwrap_or("Nostr Relay"));
+     let description = field("description").map(esc);
+@@ -231,6 +241,13 @@ pub fn render(info: &Value, relay_url: &str, og_image: Option<&str>) -> String {
+         .map(|c| format!(r#"<span class="sep">·</span><span class="contact">{c}</span>"#))
+         .unwrap_or_default();
+     let operator = operator_html(info, relay_url);
++    let tor = tor_url.and_then(|url| safe_url(url, &["ws://", "wss://"]));
++    let networks = match &tor {
++        Some(tor) => format!(
++            r#"<div class="networks glass" role="tablist" aria-label="Relay network"><button class="network on" type="button" role="tab" aria-selected="true" data-url="{relay}">Local Network</button><button class="network" type="button" role="tab" aria-selected="false" data-url="{tor}">Tor</button></div>"#
++        ),
++        None => String::new(),
++    };
+
+     format!(
+         r#"<!DOCTYPE html>
+@@ -255,7 +272,10 @@ pub fn render(info: &Value, relay_url: &str, og_image: Option<&str>) -> String {
+     {icon}
+     <h1>{name}</h1>
+     {description}
+-    <div class="addr glass"><code>{relay}</code><button class="copy" type="button" data-copy="{relay}">Copy</button></div>
++    <div class="addrs">
++      {networks}
++      <div class="addr glass"><code id="relay-url">{relay}</code><button class="copy" type="button" data-copy="{relay}">Copy</button></div>
++    </div>
+     <div class="status" id="status"><span class="dot"></span><span id="state">Online</span><span id="since"></span></div>
+     <section class="stats glass" aria-label="Live numbers">
+       <div class="stat"><span class="v roll" id="t-events">–</span><span class="k">Events</span></div>
+@@ -300,7 +320,13 @@ h1{margin:0;max-width:12ch;font-size:clamp(3rem,10vw,7.5rem);font-weight:800;lin
+   overflow-wrap:anywhere;text-shadow:0 2px 4px rgba(20,4,50,.45),0 6px 30px rgba(20,4,50,.55)}
+ .lead{margin:22px 0 0;max-width:38ch;font-size:clamp(1.05rem,2.2vw,1.3rem);line-height:1.45;color:var(--text-2);
+   text-shadow:0 1px 14px var(--shade)}
+-.addr{margin-top:44px;display:flex;align-items:center;gap:10px;max-width:100%;padding:6px 6px 6px 22px;border-radius:999px}
++.addrs{margin-top:44px;display:flex;flex-direction:column;align-items:center;gap:12px;max-width:100%}
++.networks{display:inline-flex;gap:4px;padding:4px;border-radius:999px;max-width:100%}
++.network{font:inherit;font-size:.88rem;font-weight:600;color:var(--text-2);background:transparent;border:0;border-radius:999px;
++  padding:8px 18px;cursor:pointer;white-space:nowrap;transition:background .2s var(--ease),color .2s var(--ease)}
++.network.on{background:#fff;color:#3f1a6a}
++.network:not(.on):hover{background:rgba(24,8,52,.35);color:#fff}
++.addr{margin-top:0;display:flex;align-items:center;gap:10px;max-width:100%;padding:6px 6px 6px 22px;border-radius:999px}
+ .addr code{font-family:var(--mono);font-size:.95rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+ .copy{flex:none;font:inherit;font-size:.9rem;font-weight:600;color:#3f1a6a;background:#fff;border:0;border-radius:999px;
+   padding:10px 18px;cursor:pointer;transition:background .2s var(--ease),transform .15s var(--ease)}
+@@ -546,6 +572,22 @@ const SILK: &str = r#"
+
+ const SCRIPT: &str = r#"
+ (() => {
++  const networks = [...document.querySelectorAll(".network")];
++  for (const b of networks) {
++    b.addEventListener("click", () => {
++      for (const other of networks) {
++        const on = other === b;
++        other.classList.toggle("on", on);
++        other.setAttribute("aria-selected", on ? "true" : "false");
++      }
++      const url = b.dataset.url;
++      const code = document.getElementById("relay-url");
++      if (code) code.textContent = url;
++      const copy = document.querySelector(".copy");
++      if (copy) { copy.dataset.copy = url; copy.textContent = "Copy"; }
++    });
++  }
++
+   for (const b of document.querySelectorAll(".copy")) {
+     b.addEventListener("click", async () => {
+       const text = b.dataset.copy;
+diff --git a/src/relay/e2e.rs b/src/relay/e2e.rs
+index 8d7feb9..748c3e6 100644
+--- a/src/relay/e2e.rs
++++ b/src/relay/e2e.rs
+@@ -887,7 +887,7 @@ async fn serves_the_onion_as_the_onion() {
+     assert_eq!(info["icon"], "https://relay.test/icon.png");
+     assert!(!head.contains("onion-location"), "{head}");
+     let (head, body) = get(relay.addr, "text/html").await;
+-    assert!(!body.contains("relay.onion"), "{body}");
++    assert!(body.contains("ws://relay.onion/"), "{body}");
+     assert!(
+         head.contains("onion-location: http://relay.onion/\r\n"),
+         "{head}"
+diff --git a/src/relay/mod.rs b/src/relay/mod.rs
+index 1cd39a8..88c4ca6 100644
+--- a/src/relay/mod.rs
++++ b/src/relay/mod.rs
+@@ -101,7 +101,13 @@ struct Pages {
+
+ impl Pages {
+     /// For the relay at `url`, whose images are at `public_url`.
+-    fn new(config: &Config, keypair: &Keypair, url: &str, public_url: &str) -> Self {
++    fn new(
++        config: &Config,
++        keypair: &Keypair,
++        url: &str,
++        public_url: &str,
++        tor_url: Option<&str>,
++    ) -> Self {
+         let info = nip11(config, keypair, public_url);
+         // A banner of the operator's own previews the page, else the silk.
+         let og_image = match &config.banner {
+@@ -109,7 +115,7 @@ impl Pages {
+             _ => landing::asset_url(public_url, "/og.jpg"),
+         };
+         Self {
+-            landing: landing::render(&info, url, Some(&og_image)).into(),
++            landing: landing::render_with_tor(&info, url, Some(&og_image), tor_url).into(),
+             nip11: info.to_string().into(),
+         }
+     }
+@@ -131,13 +137,19 @@ impl AppState {
+     ) -> Self {
+         let (search, indexer) = search.unzip();
+         std::sync::LazyLock::force(&crate::metrics::STARTED);
+-        let clearnet = Pages::new(&config, &keypair, &config.url, &config.public_url);
++        let clearnet = Pages::new(
++            &config,
++            &keypair,
++            &config.url,
++            &config.public_url,
++            onion.as_deref(),
++        );
+         // Images on the onion come from the onion, not from clearnet.
+         let onion_http = onion.as_ref().map(|url| url.replacen("ws", "http", 1));
+         let onion_pages = onion
+             .as_deref()
+             .zip(onion_http.as_deref())
+-            .map(|(url, http)| Arc::new(Pages::new(&config, &keypair, url, http)));
++            .map(|(url, http)| Arc::new(Pages::new(&config, &keypair, url, http, None)));
+         // Tor Browser only heeds the header over HTTPS.
+         let advertise = config.tor.as_ref().is_some_and(|tor| tor.onion_location)
+             && config.public_url.starts_with("https://");
