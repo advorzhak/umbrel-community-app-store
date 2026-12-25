@@ -88,3 +88,49 @@ index e41138e..02f2c93 100644
          let plugin = config.write_policy_plugin.clone().map(|command| {
              let timeout = Duration::from_secs(config.write_policy_timeout_seconds);
              Plugin::spawn(command, timeout)
+diff --git a/src/auth.rs b/src/auth.rs
+index 25c5931..e546185 100644
+--- a/src/auth.rs
++++ b/src/auth.rs
+@@ -163,7 +163,40 @@ impl Viewer {
+ /// Whether two relay URLs are the same, as far as clients are concerned.
+ pub fn same_relay(a: &str, b: &str) -> bool {
+     let normalize = |url: &str| url.trim().trim_end_matches('/').to_ascii_lowercase();
+-    normalize(a) == normalize(b)
++    if normalize(a) == normalize(b) {
++        return true;
++    }
++    let (Ok(a), Ok(b)) = (url::Url::parse(a), url::Url::parse(b)) else {
++        return false;
++    };
++    matches!(a.scheme(), "ws" | "wss")
++        && matches!(b.scheme(), "ws" | "wss")
++        && a.path().trim_end_matches('/') == b.path().trim_end_matches('/')
++        && a.port_or_known_default() == b.port_or_known_default()
++        && is_local_host(a.host())
++        && is_local_host(b.host())
++}
++
++fn is_local_host(host: Option<url::Host<&str>>) -> bool {
++    match host {
++        Some(url::Host::Domain(name)) => {
++            !name.contains('.')
++                || [".local", ".ts.net", ".lan", ".internal", ".home.arpa"]
++                    .iter()
++                    .any(|suffix| name.ends_with(suffix))
++        }
++        Some(url::Host::Ipv4(ip)) => {
++            ip.is_loopback()
++                || ip.is_private()
++                || ip.is_link_local()
++                || matches!(ip.octets(), [100, 64..=127, ..])
++        }
++        Some(url::Host::Ipv6(ip)) => {
++            let [first, ..] = ip.segments();
++            ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
++        }
++        None => false,
++    }
+ }
+
+ /// Whether `url` is one of `urls`.
