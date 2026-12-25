@@ -27,11 +27,14 @@ config=$(mktemp /tmp/ditto-relay-config.XXXXXX)
 cat >"${config}" <<CONFIG
 url = "wss://${relay_host}:${relay_port}/"
 url_aliases = ["ws://${relay_host}:${relay_port}/"]
-bind = "0.0.0.0:13131"
+bind = "127.0.0.1:13131"
 metrics_bind = ""
 data_dir = "/data"
 auth_kinds = [4, 78, 1059, 30078]
-req_bytes_per_second = 0
+
+[tor]
+enabled = true
+port = 80
 CONFIG
 
 exec /usr/local/bin/ditto-relay --config "${config}" "$@"

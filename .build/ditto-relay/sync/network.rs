@@ -8,7 +8,6 @@ use rustls::pki_types::ServerName;
 use secp256k1::Keypair;
 use serde_json::{Value, json};
 use tokio::io::{AsyncRead, AsyncWrite};
-use tokio::net::{TcpStream, lookup_host};
 use tokio_rustls::TlsConnector;
 use tokio_tungstenite::client_async_with_config;
 use tokio_tungstenite::tungstenite::{Message, protocol::WebSocketConfig};
@@ -18,7 +17,7 @@ use crate::event::{self, Event};
 
 const MAX_FRAME: usize = 512 * 1024;
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
-const TIMEOUT: Duration = Duration::from_secs(15);
+const TIMEOUT: Duration = Duration::from_secs(60);
 static CERTIFICATES: OnceLock<Arc<rustls::ClientConfig>> = OnceLock::new();
 
 trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
@@ -78,24 +77,21 @@ fn public_v6(ip: Ipv6Addr) -> bool {
 async fn connect(url: &Url) -> Result<Box<dyn Io>> {
     let host = match url.host().context("relay URL has no host")? {
         Host::Domain(host) => host.to_owned(),
-        Host::Ipv4(ip) => ip.to_string(),
-        Host::Ipv6(ip) => ip.to_string(),
+        Host::Ipv4(ip) => {
+            ensure!(public_ip(ip.into()), "relay address is not public");
+            ip.to_string()
+        }
+        Host::Ipv6(ip) => {
+            ensure!(public_ip(ip.into()), "relay address is not public");
+            ip.to_string()
+        }
     };
     let port = url
         .port_or_known_default()
         .context("relay URL has no port")?;
-    let addresses = lookup_host((host.as_str(), port))
-        .await?
-        .collect::<Vec<_>>();
-    ensure!(
-        !addresses.is_empty() && addresses.iter().all(|addr| public_ip(addr.ip())),
-        "relay DNS did not resolve exclusively to public addresses"
-    );
-
-    // Dial the checked addresses directly. The URL is still used for Host and TLS SNI.
-    let tcp = TcpStream::connect(addresses.as_slice()).await?;
+    let stream = crate::tor::connect(&host, port).await?;
     if url.scheme() == "ws" {
-        return Ok(Box::new(tcp));
+        return Ok(Box::new(stream));
     }
     let config = CERTIFICATES.get_or_init(|| {
         let mut roots = rustls::RootCertStore::empty();
@@ -111,7 +107,7 @@ async fn connect(url: &Url) -> Result<Box<dyn Io>> {
         )
     });
     let tls = TlsConnector::from(config.clone())
-        .connect(ServerName::try_from(host)?, tcp)
+        .connect(ServerName::try_from(host)?, stream)
         .await?;
     Ok(Box::new(tls))
 }

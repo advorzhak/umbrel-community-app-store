@@ -8,7 +8,7 @@ index f35b6f5..038d7c3 100644
  url = "wss://relay.example.com/"
 +# Other URLs for this same relay, also accepted by NIP-42 and NIP-62.
 +#url_aliases = ["ws://relay.example.com/"]
- 
+
  # Where the relay is reached over HTTP(S), which its icon and banner are linked
  # from. Defaults to url with ws:// made http:// and wss:// made https://.
 diff --git a/src/config.rs b/src/config.rs

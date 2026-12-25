@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'sha256-/OGdaAjrsM6Cdvaf2TvWX/wCjhCqILFi5rsKJJccXSg='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src 'self'; script-src 'sha256-pImdROgg3Xe7kAceCD1HPwlviXkzxQRaQL+QHOjocaE='; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
 <title>Sync public events · Ditto Relay</title>
 <style>
 :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#191129;color:#f4eefb}
@@ -147,7 +147,7 @@ async function saveCredential(remove) {
 }
 by('credential').addEventListener('submit', event => { event.preventDefault(); saveCredential(false); });
 by('auth-remove').addEventListener('click', () => saveCredential(true));
-if (location.protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
+if (location.protocol === 'https:' || ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname) || location.hostname.endsWith('.onion')) {
   by('unlock').hidden = false;
 } else {
   const secure = new URL(location.href);
