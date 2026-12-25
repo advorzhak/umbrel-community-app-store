@@ -2,24 +2,24 @@ manifestVersion: 1
 id: advorzhak-ditto-relay
 category: social
 name: Ditto Relay
-version: 2.5.3-umbrel.2
+version: 2.5.3-umbrel.3
 tagline: Self-hosted Nostr relay with full-text search
 icon: https://gitlab.com/soapbox-pub/ditto-relay/-/raw/e8974053dcf99ac952d1951deaffec105aeb08f1/public/icon.png
 description: >-
   A Rust-based Nostr relay with LMDB storage and Tantivy full-text search.
 
-  Connect with wss://umbrel.local:13131/ or ws://umbrel.local:13131/.
-  Replace umbrel.local with your Umbrel hostname. For wss://, your Nostr
-  client must trust the certificate served by Umbrel. Both URLs support
-  NIP-42 authentication.
+  Connect on your local network or Tailscale with wss://umbrel.local:13131/
+  or ws://umbrel.local:13131/, or through the built-in Tor onion service at
+  the address shown in the app logs and NIP-11. Event sync connects only
+  through Tor. Both local and onion URLs support NIP-42 authentication.
 releaseNotes: >-
-  Updates Ditto Relay to 2.5.3 with upstream performance and hardening fixes:
-  connection limits for COUNT and negentropy syncs, safer proxy IP handling,
-  updated Tor and TLS support, and more accurate NIP-11 listings. Ditto Relay's
-  per-client REQ download allowance is disabled on Umbrel because the app
-  gateway presents WebSocket clients with one shared address, so a heavy client
-  cannot throttle the rest. The LMDB database, sync settings, and relay
-  identity are preserved.
+  Adds a built-in Tor onion service alongside local network and Tailscale
+  access, and routes event sync only through Tor. The relay makes no direct
+  clearnet outbound connections. The upstream per-client REQ download
+  allowance remains disabled because local and Tailscale clients share the
+  Umbrel gateway address. The LMDB database, sync settings, and relay
+  identity are preserved; the onion address stays stable across future
+  updates. Ditto Relay 2.5.3 does not support I2P.
 developer: Ditto
 website: https://ditto.pub
 repo: https://gitworkshop.dev/soapbox.pub/ditto-relay
