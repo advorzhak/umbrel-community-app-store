@@ -11,7 +11,7 @@ This community store packages Ditto Relay, a self-hosted Nostr relay with full-t
 
 For local `wss://`, configure your client to trust the certificate served by Umbrel. [Umbrel HTTPS guide](https://umbrel.com/support/basics/accessing-your-umbrel-over-https)
 
-The relay always runs its built-in Tor onion service, and event sync connects to source relays only through Tor. It makes no direct clearnet outbound connections. The Umbrel app route stays available for local network and Tailscale clients. The onion key is stored in the app data directory at `data/tor/hs_ed25519_secret_key`; back it up to keep the same address across reinstalls. Ditto Relay 2.5.3 does not support I2P, so I2P access would need a separate external tunnel.
+The relay always runs its built-in Tor onion service, and event sync connects to source relays only through Tor. It makes no direct clearnet outbound connections. The Umbrel app route stays available for local network and Tailscale clients. The landing page shows both addresses with Local Network and Tor tabs and a Copy button. The onion key is stored in the app data directory at `data/tor/hs_ed25519_secret_key`; back it up to keep the same address across reinstalls. Ditto Relay 2.5.3 does not support I2P, so I2P access would need a separate external tunnel.
 
 ## Sync public events
 

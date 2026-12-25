@@ -2,7 +2,7 @@ manifestVersion: 1
 id: advorzhak-ditto-relay
 category: social
 name: Ditto Relay
-version: 2.5.3-umbrel.4
+version: 2.5.3-umbrel.5
 tagline: Self-hosted Nostr relay with full-text search
 icon: https://gitlab.com/soapbox-pub/ditto-relay/-/raw/e8974053dcf99ac952d1951deaffec105aeb08f1/public/icon.png
 description: >-
@@ -18,9 +18,10 @@ releaseNotes: >-
   clearnet outbound connections. The upstream per-client REQ download
   allowance remains disabled because local and Tailscale clients share the
   Umbrel gateway address. Sync waits for Tor to initialize before contacting
-  sources. The LMDB database, sync settings, and relay identity are preserved;
-  the onion address stays stable across future updates. Ditto Relay 2.5.3 does
-  not support I2P.
+  sources. The landing page shows Local Network and Tor address tabs with a
+  copy button. The LMDB database, sync settings, and relay identity are
+  preserved; the onion address stays stable across future updates. Ditto
+  Relay 2.5.3 does not support I2P.
 developer: Ditto
 website: https://ditto.pub
 repo: https://gitworkshop.dev/soapbox.pub/ditto-relay
