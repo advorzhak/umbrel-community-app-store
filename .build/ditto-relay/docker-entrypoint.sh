@@ -31,6 +31,7 @@ bind = "0.0.0.0:13131"
 metrics_bind = ""
 data_dir = "/data"
 auth_kinds = [4, 78, 1059, 30078]
+req_bytes_per_second = 0
 CONFIG
 
 exec /usr/local/bin/ditto-relay --config "${config}" "$@"
