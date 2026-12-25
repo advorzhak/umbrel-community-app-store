@@ -2,7 +2,7 @@ manifestVersion: 1
 id: advorzhak-ditto-relay
 category: social
 name: Ditto Relay
-version: 2.5.3-umbrel.1
+version: 2.5.3-umbrel.2
 tagline: Self-hosted Nostr relay with full-text search
 icon: https://gitlab.com/soapbox-pub/ditto-relay/-/raw/e8974053dcf99ac952d1951deaffec105aeb08f1/public/icon.png
 description: >-
@@ -14,9 +14,11 @@ description: >-
   NIP-42 authentication.
 releaseNotes: >-
   Updates Ditto Relay to 2.5.3 with upstream performance and hardening fixes:
-  per-client download allowances, connection limits for COUNT and negentropy
-  syncs, safer proxy IP handling, updated Tor and TLS support, and more
-  accurate NIP-11 listings. The LMDB database, sync settings, and relay
+  connection limits for COUNT and negentropy syncs, safer proxy IP handling,
+  updated Tor and TLS support, and more accurate NIP-11 listings. Ditto Relay's
+  per-client REQ download allowance is disabled on Umbrel because the app
+  gateway presents WebSocket clients with one shared address, so a heavy client
+  cannot throttle the rest. The LMDB database, sync settings, and relay
   identity are preserved.
 developer: Ditto
 website: https://ditto.pub
