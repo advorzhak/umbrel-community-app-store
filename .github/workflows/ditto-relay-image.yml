@@ -45,10 +45,10 @@ jobs:
             --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
             -t "$ref" .build/ditto-relay
           test "$(docker run --rm "$ref" --version)" = "ditto-relay 2.5.3"
-          container=$(docker run --rm --detach --network host \
+          container=$(docker run --rm --detach --publish 127.0.0.1::13131 \
             -e APP_PASSWORD=ci-sync-password -e APP_SEED=ci-app-seed "$ref")
           trap 'docker stop "$container" >/dev/null' EXIT
-          endpoint=127.0.0.1:13131
+          endpoint=$(docker port "$container" 13131/tcp)
           curl --fail --silent --show-error --retry 12 --retry-connrefused \
             -H 'Accept: application/nostr+json' "http://$endpoint/" |
             jq -e '.version == "2.5.3"'
