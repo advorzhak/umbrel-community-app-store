@@ -1,6 +1,6 @@
 # Advorzhak Umbrel app store
 
-This community store packages Ditto Relay, a self-hosted Nostr relay with full-text search. It uses Ditto Relay 2.5.2 with LMDB storage and Tantivy search.
+This community store packages Ditto Relay, a self-hosted Nostr relay with full-text search. It uses Ditto Relay 2.5.3 with LMDB storage and Tantivy search.
 
 ## Install Ditto Relay
 
@@ -24,3 +24,5 @@ The app encrypts the saved key using Umbrel's per-app seed. In-place updates kee
 ## Upgrade from the OpenSearch release
 
 The 2.5.2 upgrade starts with a fresh LMDB database and relay key. Back up your existing app data before upgrading if you want to keep your events or relay identity. Moving OpenSearch events requires a separate export and import. Later 2.5.2 packaging updates preserve the LMDB database and relay identity.
+
+The 2.5.3 update is in place and also preserves the LMDB database and relay identity.
